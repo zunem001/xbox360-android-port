@@ -30,6 +30,19 @@ Record APK hash and reset only the process for this test. Use the same team sele
 
 One prior set of three one-minute windows measured 55.18 FPS on x86-64. The translated ARM64 set averaged 32.37 FPS and its game clock advanced only about 15% as fast as the native x86-64 clock over comparable observed intervals. Fewer packed shader workgroups did not remove the 20 render-pass endings associated with 23 normal-play resolves per frame. A later four-pixel dispatch experiment still missed the target. These measurements illustrate why a new agent must check timing and correctness independently for every build.
 
+## Swap fault and simulation retest
+
+An ARM64 build under Android translation failed in the swap callback. The destination register ended 48 bytes before a 4 KiB boundary. The fault address was on the following page. Review of the exact SDK version established that the routine wrote 64 four-byte values, including padding. Reporting only the address of the first store would miss the rest of the command packet. The wrapper announced the complete, verified 256-byte write range through the SDK memory watch mechanism before invoking the original function. Verify lock requirements, boundary conditions and actual write extent for the local runtime before trying a similar change. One successful retest leaves intermittent faults possible.
+
+The next build used full guest optimization, lower diagnostic stack overhead and the runtime's latency-sensitive placement option. It also used four aligned 32-bit writes in eligible resolve shaders. All five one-minute results came from the game surface. No game clock settings were changed.
+
+| ABI | Presentations per minute in order | Combined FPS | Observed game clock change |
+|---|---|---:|---|
+| x86-64 | 3,313 / 3,349 / 2,816 | 52.66 | 510 match seconds in 68.32 real seconds |
+| ARM64 translated on x86-64 | 2,162 / 1,891 | 33.78 | 164 match seconds in 68.94 real seconds |
+
+The previous translated sample advanced just 77 match seconds in 70.29 real seconds. The new clock progressed 2.17 times faster but reached only 32% of the x86-64 pace in these intervals. Unequal scenes and multiple concurrent changes limit causal conclusions. Normal GPU work still included around 20 pass endings per frame. The slow x86-64 sample included blocks of 65–67 resolves and 1,120–1,216 draws per frame. Identify these blocks before blaming a specific shader. Collect timestamps at the GPU and compare the same transition with one change at a time. Re-test on physical ARM64 hardware before extrapolating.
+
 ## Projects to consult
 
 Use project-specific examples as hypotheses. Check the revision and license before adapting implementation code. Read the title's own configuration, callable functions, native imports, renderer and runtime pins before transferring a technique.

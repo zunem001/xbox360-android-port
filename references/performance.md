@@ -18,6 +18,19 @@ For a fixed 60-second window [a,b), count monotonic presentation timestamps in t
 
 Measure simulation independently. Read the match timer in two unedited screenshots and divide the difference by elapsed real time between them. Account for accelerated match clocks and play stoppages. Compare against a healthy run with the same match duration. Verify motion and input response, guest update counts, guest tick frequency, audio queue level, underruns before and after each window, and CPU/GPU timings. A higher presentation count accompanied by slower game time is a failed speed optimization.
 
+## Measure a fixed window and the game clock
+
+Run these examples from the skill root. Record elapsed device uptime on the same clock as presentation timestamps. Pick a full second inside the continuous capture and retain at least one sample beyond the end. If the start is 897 seconds and duration is 60, the helper includes a presentation at 897.000 and excludes one at 957.000.
+
+```sh
+python scripts/windowbench.py window gameplay.csv 897 --seconds 60 --target 60
+python scripts/windowbench.py pace 164 68.94 510 68.32
+```
+
+Use the untrimmed capture. A CSV must contain an increasing present_ns column. A segment column lets the helper reject broken recordings across the window. Pre-check capture logs for timestamp loss when there are no segment labels. Inspect zero bins instead of silently removing them. The fixed FPS counts every presentation in the interval. Frame-gap percentiles use only pairs inside it. Inspect the preceding and following frames separately for a hitch at a boundary.
+
+For pace, pass the observed in-game delta, observed wall time, reference in-game delta and reference wall time, all as elapsed seconds. The example returns roughly 0.319. Avoid pauses, timer resets, countdown sign mistakes, different half lengths, replays and scripted time jumps. The helper cannot identify duplicated frames, judge motion or establish cause. Preserve source screenshots with timestamps.
+
 ## Find the limiting stage
 
 | Observation | Measurement | Bounded experiment |

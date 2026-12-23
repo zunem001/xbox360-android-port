@@ -24,6 +24,7 @@ All helpers run with Python 3.11+ and the standard library. Run each with --help
 
 - [port.py](scripts/port.py) inventories inputs, compares hashes, writes a minimal reviewable TOML and runs a host compiler with captured output in an unused directory.
 - [framebench.py](scripts/framebench.py) enumerates Android layers, records SurfaceFlinger presentations and analyzes traces. Use the timestamps of the game surface.
+- [windowbench.py](scripts/windowbench.py) checks complete device uptime windows and compares elapsed game time with a control. Use [the worked measurement example](references/performance.md) and [boundary tests](scripts/test_windowbench.py).
 - [test_port.py](scripts/test_port.py) exercises the helpers on synthetic files. It contains no game data.
 
 Keep a run ledger with the input revision, tool hashes, build flags, one change, expected effect, measured result, failure evidence and decision. Reuse an existing successful build as a control. If a target is missed, preserve both runs, explain what changed and identify the next discriminating measurement. Do not promise universal compatibility or performance.
