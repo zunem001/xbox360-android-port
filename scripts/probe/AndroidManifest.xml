@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.portprobe.synthetic">
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36" />
+    <application android:hasCode="false" android:label="PPC Probe"
+        android:allowBackup="false" android:extractNativeLibs="false">
+        <activity android:name="android.app.NativeActivity" android:exported="true"
+            android:directBootAware="true">
+            <meta-data android:name="android.app.lib_name" android:value="port_probe" />
+        </activity>
+    </application>
+</manifest>

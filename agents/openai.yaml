@@ -1,4 +1,5 @@
 interface:
   display_name: "Xbox 360 Android Port"
-  short_description: "Port and profile supplied Xbox 360 builds on Android"
-  default_prompt: "Use $xbox360-android-port to inspect my inputs, plan the port, and test a native Android build."
+  short_description: "Recompile, diagnose and verify Xbox 360 Android ports"
+  brand_color: "#087E72"
+  default_prompt: "Use $xbox360-android-port to resume my project, verify the last passing stage, and test the next milestone with evidence."

@@ -6,6 +6,7 @@ import csv
 import json
 import math
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -70,6 +71,7 @@ def summarize(times, target, watts=None):
     fps = n / seconds
     period = 1000 / target
     p99 = ordered[math.ceil(0.99 * n) - 1]
+    worst = intervals.index(ordered[-1])
     result = {
         "intervals": n,
         "duration_s": seconds,
@@ -81,7 +83,9 @@ def summarize(times, target, watts=None):
         "p99_equivalent_fps": 1000 / p99,
         "slowest_1pct_fps": 1000 / statistics.mean(ordered[-math.ceil(n / 100):]),
         "worst_ms": ordered[-1],
-        "worst_at_s": (times[intervals.index(ordered[-1])] - times[0]) / NS,
+        "worst_at_s": (times[worst] - times[0]) / NS,
+        "worst_start_ns": times[worst],
+        "worst_end_ns": times[worst + 1],
         "over_1_5_periods_pct": 100 * sum(t > 1.5 * period for t in intervals) / n,
         "over_50ms": sum(t > 50 for t in intervals),
         "over_100ms": sum(t > 100 for t in intervals),
@@ -121,10 +125,23 @@ def adb_reader(adb_path, serial):
     return read
 
 
+def layer_names(lines):
+    """Some Android builds wrap --list entries in RequestedLayerState metadata."""
+    for raw in lines:
+        name = raw.strip()
+        if name.startswith("RequestedLayerState{"):
+            match = re.fullmatch(r"RequestedLayerState\{(.+?#\d+)(?:\s+.*)?\}", name)
+            if not match:
+                continue
+            name = match[1]
+        if name:
+            yield name
+
+
 def capture(read, layer, seconds, poll):
     if not 1 <= seconds <= 86400 or not 0.05 <= poll <= 1:
         raise ValueError("use 1–86400 seconds and a poll period of 0.05–1 second")
-    if layer not in read("--list"):
+    if list(layer_names(read("--list"))).count(layer) != 1:
         raise ValueError("choose a single exact active layer name from the layers command")
     query = "--latency " + shlex.quote(layer)
     initial = sf_times(read(query))
@@ -188,7 +205,7 @@ def main():
         sub.add_argument("--json", action="store_true")
     args = parser.parse_args()
     if args.action == "layers":
-        for name in adb_reader(args.adb, args.serial)("--list"):
+        for name in layer_names(adb_reader(args.adb, args.serial)("--list")):
             if args.filter.casefold() in name.casefold():
                 print(name)
         return

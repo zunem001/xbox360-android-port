@@ -31,6 +31,14 @@ Use the untrimmed capture. A CSV must contain an increasing present_ns column. A
 
 For pace, pass the observed in-game delta, observed wall time, reference in-game delta and reference wall time, all as elapsed seconds. The example returns roughly 0.319. Avoid pauses, timer resets, countdown sign mistakes, different half lengths, replays and scripted time jumps. The helper cannot identify duplicated frames, judge motion or establish cause. Preserve source screenshots with timestamps.
 
+## Locate the stall
+
+The layer helper accepts plain names and strips the `RequestedLayerState{...}` wrapper seen on Android 16. Use the actual changing game layer, often the `SurfaceView` entry with `(BLAST)#` and an ID. A `Background for` layer can mention the same package. Recheck the layer after Activity recreation. Never concatenate snapshots that have lost overlap. Preserve each recording as its own segment.
+
+Read `intervals.worst_at_s` relative to the **first retained presentation**. `worst_start_ns` and `worst_end_ns` use the source clock and identify the same gap. For a fixed window, `largest_gap_in_window.ms` also includes gaps that straddle the edges. Its duration is clipped to the selected interval while its two timestamps retain the full original pair. Check `crosses_edge` before assigning a hitch to the scene. When a window contains zero presents the interval distribution is unavailable. The gap still counts.
+
+For example, 3,600 presentations in 60 seconds can coexist with a 158 ms stall followed by a burst of 1 ms gaps. Inspect adjacent rows, check the trace source, align the clock domain with the worker and GPU events and compare real motion. A present timestamp cannot tell whether the frame changed. Even a perfect histogram needs a matched simulation reference.
+
 ## Find the limiting stage
 
 | Observation | Measurement | Bounded experiment |

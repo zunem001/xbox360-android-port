@@ -1,37 +1,60 @@
-# Xbox 360 builds on Android
+# Xbox 360 Android Port
 
-An agent skill for moving from authorized inputs to repeatable Android gameplay tests. Start with [SKILL.md](SKILL.md). The [worked example](references/case.md) covers a football title from initial translation errors through a playable stadium match. The examples distinguish a packaged APK, a successful boot, a playable scene and a sustained performance result.
+[![Offline checks](https://github.com/zunem001/xbox360-android-port/actions/workflows/checks.yml/badge.svg)](https://github.com/zunem001/xbox360-android-port/actions/workflows/checks.yml)
 
-## Install or use from a checkout
+An agent skill for bringing an authorized Xbox 360 build to Android and proving what works. Start with a new project, a failing recompiler log, an existing APK or a gameplay trace. The skill keeps a record of what passed and tells the next agent where to resume.
 
-An account with read access to this private repository can clone it. For Codex on Windows, use an unused skill directory. If a copy is already installed, inspect its local changes before updating it.
+**[Agent entry point](SKILL.md) · [Run a first review](references/operations.md) · [Diagnose a failure](references/triage.md) · [Worked FIFA 17 case](references/case.md)**
 
-```powershell
-gh repo clone zunem001/xbox360-android-port "$HOME/.codex/skills/xbox360-android-port"
-```
+## Try it in a minute
 
-Open a new session and invoke `$xbox360-android-port`. For another agent, point it at the cloned SKILL.md and give it a separate working directory. Do not copy game inputs into the skill repository.
-
-> Use $xbox360-android-port for the supplied project. Establish the exact revision and original hashes. Continue from the last passing stage. Build for the available device, then test one repeatable scene with normal clock, audio and input. Preserve the baseline. Include original screenshots, exact output, simulation progress and frame-time distributions. Identify failures precisely and verify input integrity again before finishing.
-
-## Where to start
-
-| Current state | Read | Evidence required to advance |
-|---|---|---|
-| Disc image or loose files | [Input inventory](references/inputs.md) | Matched data tree, authorized unprotected executable, tool versions and source snapshot |
-| Branch, import or missing target errors | [Translation](references/translation.md) | Reproducible manifest, clean output folder and registration audit |
-| Native compiler, linker or startup problem | [Android](references/android.md) | Symbol inventory, packaged dependencies, installed hash, ABI and startup log |
-| Menus, graphics, audio or controls | [Gameplay](references/gameplay.md) | Observable scene progress, input response, image and audio evidence |
-| Slowdown or stutter | [Performance](references/performance.md) | Bracketed traces, game time, thread and GPU metrics and a matched control |
-| A prior failure looks familiar | [Worked case](references/case.md) | Check the cause against this executable before carrying over any fix |
-
-The helper scripts require Python 3.11 or later and use the standard library. Run these checks from this checkout. The synthetic codegen test deliberately simulates exit code 7 to ensure diagnostics survive a tool failure.
+Use Python 3.11 or newer. The helpers use the standard library. The rehearsal runs offline without a game, SDK or device.
 
 ```sh
+git clone https://github.com/zunem001/xbox360-android-port.git
+cd xbox360-android-port
+python -B scripts/runbook.py demo
 python -B -m unittest discover -s scripts -v
-python scripts/port.py --help
-python scripts/framebench.py --help
-python scripts/windowbench.py --help
 ```
 
-The complete port also requires a compatible host recompiler, matching runtime and headers, Android SDK and NDK, a native compiler, a driver and a test device. An ISO alone may be insufficient. This repository includes no game data, generated guest code, access credentials or binary SDK. The workflow preserves protected inputs and does not provide decryption. Every title needs revision-specific validation. A performance goal is achieved only if the measurements support it.
+On Windows use `py -3 -B` if `python` is unavailable. The demo gives an intentionally misleading benchmark.
+
+```text
+performance  fail        60.00 FPS mean | worst 110.67 ms | simulation 0.50x
+```
+
+The run averaged 60 presentations per second, stalled for over a tenth of a second and advanced the game clock at half speed. The rehearsal succeeds when it detects the problem and catches a subsequent change to the evidence.
+
+## Run real PowerPC instructions
+
+The [Android probe walkthrough](references/probe.md) takes two original PowerPC programs through a compatible host recompiler, CMake, APK packaging, signature verification and an Android launch. It checks register arithmetic, byte order and neighboring memory. The example ran twice through the Android 16 emulator's ARM64 translation layer. Real toolchain checks require a local SDK. No game files are needed.
+
+## Give it to an agent
+
+**Codex** — Clone into an unused skill directory, or put the checkout from above there. Start a new session. For an existing installation, review local changes before updating.
+
+```sh
+git clone https://github.com/zunem001/xbox360-android-port.git "$HOME/.codex/skills/xbox360-android-port"
+```
+
+**Other agents** — Point the agent at the absolute path to [SKILL.md](SKILL.md). Give it a separate project directory and permission to run the relevant local tools. An agent without shell access can review supplied artifacts and describe checks that still need to run.
+
+> Use $xbox360-android-port to inspect my project. Preserve the originals, find the last verified milestone and continue from there. Start with one ABI. Keep an evidence record and show the exact failure if a step is blocked. Before calling gameplay smooth, verify visible input response, sound, game speed and frame pacing against a matched control.
+
+## Pick the shortest route
+
+| What you have | Guide | Useful tool |
+|---|---|---|
+| A disc, files or uncertain revision | [Inputs and reproducibility](references/inputs.md) | [Inventory and compare](scripts/port.py) |
+| An authorized unprotected executable | [Manifest, generation and branches](references/translation.md) | [Review and run codegen](scripts/port.py) |
+| Unregistered callbacks or conflicting ranges | [Dispatch audit](references/translation.md#check-dispatch-before-packaging) | [Check actual SetFunction entries](scripts/dispatch.py) |
+| A build, APK or crash | [Native build and Android startup](references/android.md) | [Check ELF, ABI and ZIP layout](scripts/apkcheck.py) |
+| A black screen, absent sound or stuck controls | [Gameplay and import](references/gameplay.md) | [Symptom guide](references/triage.md) |
+| Poor pacing or slow gameplay | [Controlled experiments](references/performance.md) | [Capture](scripts/framebench.py) · [Fixed window and clock](scripts/windowbench.py) |
+| Another developer's work | [Run management](references/operations.md) | [Resume and verify evidence](scripts/runbook.py) |
+
+## What success means
+
+A helper can check byte ranges and hashes. A reviewer still needs to confirm which build ran, whether input changed the scene, how audio behaved and whether the simulation kept up. See the [worked case](references/case.md) for a real progression through missing targets, secondary modules, rendering faults and a playable scene with remaining performance limits.
+
+The repository contains guidance, Python tools and synthetic tests. Supply your own authorized source material, compatible host recompiler, matching runtime and headers, Android SDK and NDK, build project and test device for real builds. An ISO alone may be insufficient. The workflow preserves protected inputs and provides no decryption. Keep original files, generated code, APKs, device logs and credentials in a separate private workspace. Compatibility and frame rates depend on the title, revision and hardware.

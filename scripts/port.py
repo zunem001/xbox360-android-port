@@ -1,18 +1,35 @@
 """Guard the input boundary and capture a reproducible ShiftGlue codegen attempt."""
 import argparse, hashlib, json, os, re, subprocess, sys, tomllib
 from pathlib import Path
+from dispatch import ranges
+
+
+def is_link(p):
+    return p.is_symlink() or bool(getattr(p.lstat(), "st_file_attributes", 0)
+                                  & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
+
+
+def walk(root):
+    # pathlib.rglob may silently skip a directory on a permissions error.
+    for p in sorted(root.iterdir()):
+        if is_link(p):
+            raise ValueError(f"Refusing a link or reparse point: {p}")
+        if p.is_dir():
+            yield from walk(p)
+        else:
+            yield p
 
 
 def snapshot(root):
+    if is_link(root):
+        raise ValueError("Choose the original input directory")
     root=root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("Expected an input directory")
     records={}
-    for p in sorted(root.rglob("*")):
-        if p.is_symlink() or not p.resolve().is_relative_to(root):
+    for p in walk(root):
+        if not p.resolve().is_relative_to(root):
             raise ValueError(f"Refusing a link or external path: {p}")
-        if p.is_dir():
-            continue
         if not p.is_file():
             raise ValueError(f"Not an ordinary file: {p}")
         s=p.stat()
@@ -65,19 +82,51 @@ includes = []
     return output
 
 
+def review(config):
+    """Accept only the single-image dialect this wrapper can inventory."""
+    root = config.parent
+    m = tomllib.loads(config.read_text(encoding="utf-8-sig"))
+    project, entry = m["project"], m["entrypoint"]
+    if (set(m) != {"project", "entrypoint"} or
+            set(project) != {"name", "sdk_version", "game_root"} or
+            set(entry) - {"file_path", "out_directory_path", "includes"}):
+        raise ValueError("Expected the minimal single-image manifest")
+    if not re.fullmatch("[a-z][a-z0-9_]{0,47}", project["name"]):
+        raise ValueError("Invalid project name")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", project["sdk_version"]):
+        raise ValueError("Invalid SDK version")
+    image = (root / entry["file_path"]).resolve(strict=True)
+    data = (root / project["game_root"]).resolve(strict=True)
+    rel = Path(entry["out_directory_path"])
+    out = root / rel
+    if (not rel.parts or rel.anchor or ".." in rel.parts or rel.parts[0].lower() == "evidence"
+            or any(p.is_symlink() or (p.exists() and is_link(p))
+                   for p in [out, *out.parents] if p.is_relative_to(root))
+            or out.exists() or not out.resolve().is_relative_to(root)
+            or root.is_relative_to(data) or data.is_relative_to(root)
+            or not image.is_relative_to(data) or not image.is_file()
+            or image.suffix.lower() != ".xex"):
+        raise ValueError("Use a fresh relative output and a separate .xex input tree")
+    inc = entry.get("includes", [])
+    if not isinstance(inc, list):
+        raise ValueError("Use a list of function table paths")
+    includes = [(root / p).resolve(strict=True) for p in inc]
+    if len(set(includes)) != len(includes):
+        raise ValueError("Duplicate include")
+    for p in includes:
+        if not p.is_file() or p.suffix.lower() != ".toml" or p.is_relative_to(data):
+            raise ValueError("Keep TOML function tables outside the input directory")
+    ranges(includes)
+    return data, includes
+
+
 def run(tool, config):
     tool=tool.resolve(strict=True)
     config=config.resolve(strict=True)
     root=config.parent
-    m=tomllib.loads(config.read_text(encoding="utf-8"))
-    entry=m['entrypoint']
-    image=(root/entry['file_path']).resolve(strict=True)
-    data=(root/m['project']['game_root']).resolve(strict=True)
-    out=(root/entry['out_directory_path']).resolve()
-    if (out.exists() or out==root or not out.is_relative_to(root) or
-        root.is_relative_to(data) or not image.is_relative_to(data) or not image.is_file()):
-        raise ValueError("Expected a fresh output below the manifest folder and a separate input tree")
-    includes=[(root/p).resolve(strict=True) for p in entry.get('includes',[])]
+    data, includes = review(config)
+    if not tool.is_file() or tool.is_relative_to(data):
+        raise ValueError("Select a trusted host tool outside the input tree")
     ev=root/'evidence'
     ev.mkdir(exist_ok=False)
     argv=[str(tool),'codegen',config.name]
@@ -92,7 +141,11 @@ def run(tool, config):
         with (ev/'output.log').open('xb') as log:
             status=subprocess.run(argv,cwd=root,stdout=log,stderr=subprocess.STDOUT).returncode
     finally:
-        after=snapshot(data)
+        try:
+            after=snapshot(data)
+        except (ValueError, OSError) as exc:
+            write_json(ev/'result.json',dict(exit_code=status,changed=None,integrity_error=str(exc)))
+            raise
         delta=differences(before,after)
         write_json(ev/'after.json',after)
         write_json(ev/'result.json',dict(exit_code=status,changed=delta))
@@ -111,6 +164,8 @@ def main():
     a=commands.add_parser('manifest')
     a.add_argument('name');a.add_argument('image',type=Path);a.add_argument('destination',type=Path)
     a.add_argument('--sdk',required=True)
+    a=commands.add_parser('review',help='validate a fresh single-image manifest without launching a tool')
+    a.add_argument('config',type=Path)
     a=commands.add_parser('codegen')
     a.add_argument('tool',type=Path);a.add_argument('config',type=Path)
     a.add_argument('--authorized-unprotected',action='store_true',required=True,
@@ -125,10 +180,13 @@ def main():
         print(json.dumps({"changed":delta},indent=2))
         return int(bool(delta))
     elif opts.op=='manifest':print(manifest(opts.name,opts.image,opts.destination,opts.sdk))
+    elif opts.op=='review':
+        data, includes = review(opts.config.resolve(strict=True))
+        print(json.dumps({"game_root":str(data),"includes":list(map(str, includes))},indent=2))
     else:return run(opts.tool,opts.config)
     return 0
 
 
 if __name__=='__main__':
     try:sys.exit(main())
-    except (OSError,ValueError,KeyError) as e:sys.exit(str(e))
+    except (OSError,ValueError,KeyError,TypeError) as e:sys.exit(str(e))

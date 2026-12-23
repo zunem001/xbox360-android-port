@@ -8,6 +8,8 @@ The EA-2548 input included an 8,738,846,720-byte disc image and an independently
 
 Using an isolated Windows host kit, the first useful codegen attempt reported nine unresolved targets. The project reviewed their reachable ranges and kept them in a manifest include. It then audited startup, method pointers and callback tables separately. The resulting build had 116 generated C++ units and 109,360 distinct guest symbols. The registration inventory was larger because many guest addresses shared bodies. Native verification checked the complete inventory and registration tables before boot.
 
+Rechecking the generated registration file with [dispatch.py](../scripts/dispatch.py) found 630,731 unique guest addresses pointing to 109,694 symbols. Those symbols included 334 imports alongside the 109,360 guest symbols. All 307 explicitly reviewed starts were present across four include files. This is coverage of that list only. A dynamically constructed target can still be absent.
+
 The example used an Android 16 API 36 AVD, NDK 29.0.14206865, minimum Android API 33 and CMake with Ninja. A matched prebuilt ARM64 runtime was paired with a separate x86-64 build from matching source. The x86-64-v3 binary depended on a compatible CPU. Do not select this tuning blindly. A private game library, thin native boot host, runtime, Vulkan plugin and C++ shared library went into each APK. Data remained outside the APK.
 
 ## Failures and tests

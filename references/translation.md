@@ -6,6 +6,7 @@ Use the pinned host executable on an authorized unprotected XEX. Review the text
 
 ```sh
 python scripts/port.py manifest demo /project/inputs/build/default.xex /project/work/run-001 --sdk 0.10.0
+python scripts/port.py review /project/work/run-001/demo_manifest.toml
 python scripts/port.py codegen /sdk/bin/rexglue /project/work/run-001/demo_manifest.toml --authorized-unprotected
 ```
 
@@ -26,6 +27,31 @@ includes = []
 ```
 
 When justified, place definitions in a reviewed file beside the manifest and add its relative path to includes. A function key is a guest virtual start and size is its verified byte extent. Verify the SDK's syntax with a tiny synthetic example. Never transfer an address or size from a different image.
+
+The wrapper supports the single-image layout above and functions-only TOML includes with size fields. It checks paths and sizes before launching anything. Keep the input tree separate from the entire attempt directory. Use a new folder per attempt. Review every resolved include. A valid configuration proves neither executable compatibility nor tool trust. Review the SDK's own examples separately for richer manifest dialects.
+
+After invocation inspect `evidence/command.json` for argv, current directory and tool, manifest and include hashes. `output.log` preserves combined output bytes. `result.json` records the process exit and changed paths. Compare `before.json` and `after.json`. A missing snapshot, an unknown exit or a nonempty diff blocks acceptance. Snapshot the other inputs separately because codegen only inventories the configured game root. The helper is an observer. Run trusted tools against physically read-only inputs.
+
+## Check dispatch before packaging
+
+The following tiny fixture explains the audit format. Save the two blocks as `/project/work/ranges.toml` and `/project/work/register.cpp` in a scratch directory. The numbers are invented.
+
+```toml
+[functions."1000"]
+size = 16
+```
+
+```cpp
+registrar->SetFunction(0x1000, sub_1000);
+registrar->SetFunction(0x1010, sub_1000);
+```
+
+```sh
+python -B scripts/dispatch.py /project/work/register.cpp --table /project/work/ranges.toml --target 1010
+python -B scripts/dispatch.py /project/work/register.cpp --table /project/work/ranges.toml --target 1004
+```
+
+The first call reports two registered addresses, one symbol and no missing targets. The second exits 1 and identifies `0x00001004` inside the reviewed range. Check whether a caller actually requires an independent entry before changing a range. For a real audit pass all registration shards for **one module** and repeat `--table` for every reviewed include. Supply observed guest addresses with repeated `--target` flags. The parser accepts literal one-line `registrar->SetFunction(0xADDRESS, symbol);` calls. Inspect unfamiliar syntax manually. It does not evaluate macros, block comments, conditionals, namespaces or runtime registration paths. An inventory with zero checked targets proves no coverage. Cross-check dispatch at runtime.
 
 ## Unresolved branch targets
 

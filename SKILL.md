@@ -1,30 +1,36 @@
 ---
 name: xbox360-android-port
-description: Plan, build, debug and benchmark a native Android port from a supplied Xbox 360 development build and matching game data. Use for PowerPC static recompilation, ShiftGlue or ReXGlue manifests, branch and callback analysis, ARM64 or x86-64 ABI builds, Android launch, Vulkan rendering, audio, input and repeatable performance work.
+description: Recompile authorized Xbox 360 PowerPC builds for Android, resume an existing port, and diagnose or verify real gameplay. Use for ISO inventory, ShiftGlue or ReXGlue codegen, unreachable branches, virtual tables, missing callbacks, ARM64 or x86-64 native builds, APK checks, Android crashes, Vulkan stalls, audio, input, slow simulation and frame pacing.
 ---
 
 # Xbox 360 builds on Android
 
-Start with the exact revision the user supplied. Identify their goal for this run, such as a compatibility report, first boot or measured gameplay. Inspect existing project files, changes, logs and installed tools before regenerating anything. A project with a broken render path rarely needs to restart at disc extraction.
+Find the first claim that lacks evidence. Start there. A working menu can be the best control for a broken match. A build that links can still lack a callback. A high presentation rate can hide a slow simulation.
 
-## Workflow
+## Choose a starting point
 
-1. **Identify the inputs.** Read [Inputs and reproducibility](references/inputs.md). Work with the user's own source material or licensed development build. Keep each original read-only. Distinguish the disc filesystem, the executable that produced the translation, and the data tree opened at runtime. An ISO alone does not establish that an executable can be used. Require an authorized unprotected input for translation. Stop at protected inputs. Never supply keys or instructions to defeat protection.
-2. **Prove the translation.** Read [Generating and auditing code](references/translation.md). Pin the host recompiler, matching runtime and headers. Try the smallest known-good sample, then generate the main image from a fresh manifest directory. Resolve actual branch and table diagnostics with evidence. Isolate secondary images.
-3. **Prove the Android package.** Read [Android and runtime](references/android.md). Validate the generated symbols, native dependencies, package ABI, signature and installed hash. Start with one ABI. Keep executable registration, runtime startup and Android surface lifetime observable.
-4. **Reach a playable scene.** Read [Graphics, audio, controls and imports](references/gameplay.md). Track distinct input, simulation, audio and presentation progress through menus and transitions. Test at least one action that changes game state.
-5. **Measure and optimize.** Read [Performance experiments](references/performance.md). Collect a baseline from a named scene, then test one hypothesis at a time. Make the slow path visible. Preserve normal game time, sound, content and required synchronization. Treat 60 FPS as a target to verify.
-6. **Deliver evidence.** Compare the input snapshots. Include exact command output, raw measurements, observable game time, unedited screenshots, failure logs, device and ABI, installable artifacts and unresolved issues. Distinguish translated and native ARM64 results. Keep artifacts local unless the user approves a specific destination and scope.
+1. Read the user's goal and existing project instructions. Inventory git changes, local artifacts, device availability and the last useful log. Identify the exact revision, ABI, SDK pair and known-good control. Preserve the existing work.
+2. Keep the skill checkout separate from inputs and all private work. Resolve helper paths from this file's directory. Use Python 3.11+ with `-B`. Use absolute project paths, quote spaces and keep raw output local. On Windows `py -3 -B` works with a suitable Python launcher.
+3. For a first visit or an offline machine, run `python -B scripts/runbook.py demo` from this directory. Its deliberate performance failure tests the reviewer. Run `python -B scripts/runbook.py doctor` for a PATH inventory. A missing PATH entry can still be present under an SDK root. Neither command builds a title.
+4. For a handoff, run `python -B scripts/runbook.py status RUN --json`. Review the referenced artifacts and verify hardware identity before trusting a recorded pass. See [Managing a run](references/operations.md) for a new run, recovery, status codes and a report format. Answer a narrow diagnosis directly when no run is needed.
 
-[Worked case and failure index](references/case.md) records how a football title went from a nine-target codegen error to Android Kick Off. Its function addresses, renderer settings, module list and results apply only to that revision.
+For an unknown host or kit, run the [two-function PowerPC probe](references/probe.md). This path exercises the real host generator and can build a standalone Android test APK. Keep it separate from a title build.
 
-## Included tools
+## Follow the evidence
 
-All helpers run with Python 3.11+ and the standard library. Run each with --help. Use a separate working directory and an explicit device serial.
+Read the matching reference before changing the project. Advance only as far as the user requests and the evidence supports.
 
-- [port.py](scripts/port.py) inventories inputs, compares hashes, writes a minimal reviewable TOML and runs a host compiler with captured output in an unused directory.
-- [framebench.py](scripts/framebench.py) enumerates Android layers, records SurfaceFlinger presentations and analyzes traces. Use the timestamps of the game surface.
-- [windowbench.py](scripts/windowbench.py) checks complete device uptime windows and compares elapsed game time with a control. Use [the worked measurement example](references/performance.md) and [boundary tests](scripts/test_windowbench.py).
-- [test_port.py](scripts/test_port.py) exercises the helpers on synthetic files. It contains no game data.
+| Situation | What to do | Proof to retain |
+|---|---|---|
+| ISO, files or unknown revision | [Identify and protect inputs](references/inputs.md). Work with supplied material and an authorized unprotected executable. Stop translation at protected inputs. Never provide keys or bypass instructions. | Original snapshot, matching data and build identity, host and target versions |
+| Generator failure or callback fault | [Translate and audit](references/translation.md). Review a minimal manifest, generate in a fresh directory, classify each edge and audit registration. | Exit code, exact log, range evidence, symbols, registry and input diff |
+| Native or packaging failure | [Build one ABI](references/android.md). Match headers and runtime, check libraries, verify signer and installed package. | Build ID, dependencies, APK digest, device and execution ABI |
+| Launch, black screen, muted audio, stuck menu | [Trace the runtime](references/gameplay.md). Separate guest progress, presentation, input, audio and surface lifecycle. | First failing event or a repeatable scene with visible action and audio evidence |
+| Slow play, judder or high power draw | [Measure a controlled scene](references/performance.md). Compare a matched baseline with one change. Keep clock, content, audio and synchronization intact. | Raw trace, fixed window, tails, clock ratio, device load, before and after |
+| Unexpected regression or mixed results | [Triage by symptom](references/triage.md). Test the cheapest observation that distinguishes two explanations. | Reproducer, rejected explanation, rollback point and next experiment |
 
-Keep a run ledger with the input revision, tool hashes, build flags, one change, expected effect, measured result, failure evidence and decision. Reuse an existing successful build as a control. If a target is missed, preserve both runs, explain what changed and identify the next discriminating measurement. Do not promise universal compatibility or performance.
+The [worked FIFA 17 case](references/case.md) illustrates the path through these stages. Re-derive addresses, module behavior and limits for each new revision. For exact command sequences and helper contracts see [operations](references/operations.md).
+
+## Finish every attempt
+
+Recheck the original inputs even after a failure. Report the scope that was actually tested, command and exit status, exact relevant output, evidence paths, artifacts, open risks and next discriminating test. Label fixtures, emulators with a native bridge and physical phones separately. Preserve the working control during experiments. Keep code, data, logs and screenshots private unless a specific share is authorized. A tool exit, a boot, a playable scene and sustained performance each need their own proof.

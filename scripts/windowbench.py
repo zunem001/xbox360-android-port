@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+from bisect import bisect_left, bisect_right
 from pathlib import Path
 
 from framebench import load_times, summarize, NS
@@ -22,11 +23,15 @@ def fixed_window(path, start, duration=60, target=60):
             segments = [row["segment"] for row in table]
             # Require one continuous recording from the last presentation on or
             # before the left edge through the first one on or after the right.
-            from bisect import bisect_left, bisect_right
             labels = set(segments[bisect_right(times, left)-1:bisect_left(times, right)+1])
-            if len(labels) != 1 or not all(labels):
+            if len(labels) != 1 or not all(s and s.strip() for s in labels):
                 raise ValueError("missing samples or a segment change inside the window")
     visible = [t for t in times if left <= t < right]
+    # Include any gap straddling a boundary and clip it to the measured period.
+    # Retain the original timestamps so a reviewer can align them with a trace.
+    i, j = bisect_right(times, left)-1, bisect_left(times, right)
+    span, a, b = max(((min(right, b) - max(left, a), a, b)
+                     for a, b in zip(times[i:j], times[i+1:j+1])), key=lambda row: row[0])
     bins = [0] * duration
     for t in visible:
         bins[(t-left)//NS] += 1
@@ -38,6 +43,8 @@ def fixed_window(path, start, duration=60, target=60):
                 presents=len(visible), fixed_fps=len(visible)/duration,
                 presents_per_second=bins, seconds_at_target=sum(n >= target for n in bins),
                 longest_run_at_target_s=longest,
+                largest_gap_in_window=dict(ms=span/1e6, start_ns=a, end_ns=b,
+                                           crosses_edge=a < left or b > right),
                 intervals=summarize(visible,target) if len(visible)>=3 else None)
 
 

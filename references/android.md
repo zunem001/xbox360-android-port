@@ -23,6 +23,20 @@ Increase jobs only while there is RAM and storage headroom. Collect stdout, stde
 4. Use -O2 for a speed baseline. Compare -Oz when translator footprint, memory or compile time is limiting. Profile before specializing specific routines. Keep strict aliasing and floating point consistent with generated code. Verify symbols on the unstripped library, then record the build ID and preserve symbols for tombstones. Check PT_LOAD alignment and minimum API, especially for devices using 16 KiB host pages. Guest page size and ELF segment alignment solve different problems.
 5. Assemble via the project's Gradle wrapper, for example `./gradlew :app:assembleDebug`. Inspect the actual APK with `apkanalyzer files list` and `apksigner verify --verbose`. Check the expected ABI directory, C++ runtime, native library dependencies, DEX classes and manifest. Hash the APK and compare it with the installed base.apk. Keep signing keys outside source control.
 
+## Inspect the package before installing
+
+From the skill folder, substitute the actual library basenames and target APK path. Repeat the check per ABI and inspect separate splits individually where applicable.
+
+```sh
+python -B scripts/apkcheck.py /project/app-debug.apk --abi arm64-v8a --require libgame.so --require libc++_shared.so
+zipalign -c -P 16 -v 4 /project/app-debug.apk
+apksigner verify --verbose --print-certs /project/app-debug.apk
+```
+
+The first command streams a SHA-256 digest and reads bounded ELF headers from the selected ABI without extracting files. Check each `PT_LOAD` and, for stored libraries, the ZIP payload offset. The default is 16 KiB. Use `--page-kib 4` only to label a 4 KiB test. A compressed entry needs an install-time extraction check. Audit the full dependency closure with `llvm-readelf -d`. Compare the signer with the intended build. A package preflight cannot prove that the loader will succeed, the signature is valid or the app handles a device's page size at runtime. The file-extension warnings cover a few obvious data leaks and cannot certify a package safe for publication.
+
+Follow Android's [page-size guidance](https://developer.android.com/guide/practices/page-sizes) and [zipalign verification instructions](https://developer.android.com/tools/zipalign). If the ZIP offset fails while ELF segments pass, check packaging settings. If a segment fails, identify the owning prebuilt or target. Rebuild and sign a fresh package, then retest on the intended page size.
+
 ## Bring-up
 
 Use an isolated emulator or authorized device, record its serial and check identity before installation. For example

@@ -32,6 +32,20 @@ class Windows(unittest.TestCase):
         result = fixed_window(self.trace,4,1)
         self.assertEqual(result["fixed_fps"],0)
         self.assertIsNone(result["intervals"])
+        self.assertEqual(result["largest_gap_in_window"], {
+            "ms": 1000, "start_ns": 3000000000, "end_ns": 5000000000, "crosses_edge": True})
+
+    def test_device_clock_and_edge_gap(self):
+        result = fixed_window(self.trace,1,3)
+        self.assertEqual(result["intervals"]["worst_start_ns"], 2000000000)
+        self.assertEqual(result["intervals"]["worst_end_ns"], 3000000000)
+        self.assertEqual(result["intervals"]["worst_at_s"], 1.0)
+        self.trace.write_text("present_ns\n900000000\n1100000000\n1300000000\n"
+                              "1400000000\n2500000000\n",encoding="utf-8")
+        result = fixed_window(self.trace,1,1)
+        self.assertEqual(result["largest_gap_in_window"]["ms"], 600)
+        self.assertTrue(result["largest_gap_in_window"]["crosses_edge"])
+        self.assertEqual(result["intervals"]["worst_ms"], 200)
 
     def test_pace(self):
         self.assertAlmostEqual(pace(120,60,240,60)["relative_pace"],0.5)

@@ -1,5 +1,6 @@
 """Offline checks with synthetic inputs. No SDK or game required."""
-import json, tempfile, tomllib, unittest, sys
+import io, json, tempfile, tomllib, unittest, sys
+from contextlib import redirect_stdout
 from unittest.mock import patch
 from pathlib import Path
 import port, framebench
@@ -30,7 +31,7 @@ class Checks(unittest.TestCase):
             self.assertEqual(argv[1:],['codegen',cfg.name])
             stdout.write(b'example diagnostic\r\n')
             return port.subprocess.CompletedProcess(argv,7)
-        with patch.object(port.subprocess,'run',side_effect=simulated):
+        with patch.object(port.subprocess,'run',side_effect=simulated), redirect_stdout(io.StringIO()):
             self.assertEqual(port.run(Path(sys.executable),cfg),7)
         ev=dest/'evidence'
         self.assertEqual((ev/'output.log').read_bytes(),b'example diagnostic\r\n')
